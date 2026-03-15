@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoring Dashboard – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Monitoring Team</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <span class="nav-role-badge">🔬 Monitoring</span>
+    <li><a href="/alerts">🚨 Alerts</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user"><div class="sb-avatar">🔬</div>
+    <div class="sb-name">{{session.full_name}}</div>
+    <div class="sb-role">Monitoring Team</div></div>
+  <ul class="sb-nav">
+    <li><a href="#upload"><span class="ico">📤</span> Upload Data</a></li>
+    <li><a href="#stations"><span class="ico">📡</span> Stations</a></li>
+    <li><a href="#recent-sec"><span class="ico">🗃️</span> Recent Data</a></li>
+    <li><a href="#charts-sec"><span class="ico">📈</span> Charts</a></li>
+    <li><a href="#map-sec"><span class="ico">🗺️</span> Station Map</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr">
+    <h1>Monitoring Dashboard</h1>
+    <p>Upload environmental readings from monitoring stations and field surveys.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
+
+    <!-- Upload Form -->
+    <div class="card" id="upload">
+      <div class="card-head"><span class="card-title">📤 Upload Environmental Data</span></div>
+      <div class="card-body">
+        <div id="upload-result"></div>
+
+        <div class="form-group">
+          <label class="form-label">Source</label>
+          <select id="f-industry" class="form-ctrl">
+            <optgroup label="Industries">
+            {% for i in industries %}<option value="{{i.id}}">{{i.name}}</option>{% endfor %}
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- Air -->
+        <div class="form-section">
+          <div class="form-section-title">💨 Air Pollution Parameters</div>
+          <div class="form-row">
+            <div class="form-group mb-0">
+              <label class="form-label">AQI</label>
+              <input type="number" id="f-aqi" class="form-ctrl" placeholder="0–500" step="0.1" min="0">
+              <div class="form-hint">Limit: 150</div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">NO₂ (ppm)</label>
+              <input type="number" id="f-no2" class="form-ctrl" placeholder="e.g. 0.05" step="0.001">
+              <div class="form-hint">Limit: 0.10 ppm</div>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:12px">
+            <div class="form-group mb-0">
+              <label class="form-label">SO₂ (ppm)</label>
+              <input type="number" id="f-so2" class="form-ctrl" placeholder="e.g. 0.04" step="0.001">
+              <div class="form-hint">Limit: 0.075 ppm</div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">CO (ppm)</label>
+              <input type="number" id="f-co" class="form-ctrl" placeholder="e.g. 5.0" step="0.1">
+              <div class="form-hint">Limit: 9.0 ppm</div>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:12px">
+            <div class="form-group mb-0">
+              <label class="form-label">O₃ (ppm)</label>
+              <input type="number" id="f-o3" class="form-ctrl" placeholder="e.g. 0.05" step="0.001">
+              <div class="form-hint">Limit: 0.070 ppm</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Water -->
+        <div class="form-section">
+          <div class="form-section-title">💧 Water Quality Parameters</div>
+          <div class="form-row">
+            <div class="form-group mb-0">
+              <label class="form-label">BOD (mg/L)</label>
+              <input type="number" id="f-bod" class="form-ctrl" placeholder="e.g. 20" step="0.1">
+              <div class="form-hint">Limit: 30 mg/L</div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">NO₂ in Water (mg/L)</label>
+              <input type="number" id="f-wno2" class="form-ctrl" placeholder="e.g. 5" step="0.1">
+              <div class="form-hint">Limit: 10 mg/L</div>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:12px">
+            <div class="form-group mb-0">
+              <label class="form-label">pH</label>
+              <input type="number" id="f-ph" class="form-ctrl" placeholder="6.5–8.5" step="0.01" min="0" max="14">
+              <div class="form-hint">Safe range: 6.5–8.5</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Noise -->
+        <div class="form-section">
+          <div class="form-section-title">🔊 Noise Pollution Parameters</div>
+          <div class="form-row">
+            <div class="form-group mb-0">
+              <label class="form-label">Day Level (dB)</label>
+              <input type="number" id="f-nd" class="form-ctrl" placeholder="e.g. 65" step="0.1">
+              <div class="form-hint">Limit: 75 dB</div>
+            </div>
+            <div class="form-group mb-0">
+              <label class="form-label">Night Level (dB)</label>
+              <input type="number" id="f-nn" class="form-ctrl" placeholder="e.g. 55" step="0.1">
+              <div class="form-hint">Limit: 65 dB</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary w-full" onclick="submitData()">Submit Reading →</button>
+      </div>
+    </div>
+
+    <!-- Stations panel -->
+    <div>
+      <div class="card mb-4" id="stations">
+        <div class="card-head"><span class="card-title">📡 Monitoring Stations</span>
+          <span class="badge badge-green">{{stations|length}}</span></div>
+        <div class="card-body-0"><div class="tbl-wrap"><table>
+          <thead><tr><th>Name</th><th>Location</th><th>Region</th></tr></thead>
+          <tbody>
+          {% for s in stations %}
+          <tr><td><strong>{{s.name}}</strong></td>
+            <td class="text-sm text-muted">{{s.location}}</td>
+            <td class="text-sm text-muted">{{s.region}}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div></div>
+      </div>
+
+      <div class="card" id="charts-sec">
+        <div class="card-head"><span class="card-title">Air Pollutants Trend</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="m-air"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div class="card mb-6" id="map-sec">
+    <div class="card-head"><span class="card-title">🗺️ Station & Industry Map</span></div>
+    <div class="card-body-0"><div class="map-container" id="m-map"></div></div>
+  </div>
+
+  <!-- Recent data -->
+  <div class="card" id="recent-sec">
+    <div class="card-head"><span class="card-title">🗃️ Recent Submissions</span>
+      <span class="badge badge-blue">Last 20</span></div>
+    <div class="card-body-0"><div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Industry</th><th>AQI</th><th>NO₂</th><th>BOD</th><th>pH</th><th>Noise Day</th><th>By</th><th>Time</th></tr></thead>
+      <tbody>
+      {% for r in recent %}
+      {% set lim_aqi=150 %}
+      <tr>
+        <td class="text-muted text-sm">{{r.id}}</td>
+        <td><strong>{{r.industry_name or '–'}}</strong></td>
+        <td class="{% if r.aqi and r.aqi>150 %}val-bad{% elif r.aqi %}val-good{% endif %}">{{r.aqi or '–'}}</td>
+        <td class="{% if r.no2_ppm and r.no2_ppm>0.10 %}val-bad{% endif %}">{{r.no2_ppm or '–'}}</td>
+        <td class="{% if r.bod and r.bod>30 %}val-bad{% endif %}">{{r.bod or '–'}}</td>
+        <td class="{% if r.ph and (r.ph<6.5 or r.ph>8.5) %}val-bad{% endif %}">{{r.ph or '–'}}</td>
+        <td class="{% if r.noise_day_db and r.noise_day_db>75 %}val-bad{% endif %}">{{r.noise_day_db or '–'}}</td>
+        <td class="text-sm text-muted">{{r.submitted_by or '–'}}</td>
+        <td class="text-sm text-muted">{{r.timestamp[:16]}}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+  </div>
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static',filename='js/charts.js') }}"></script>
+<script>
+async function submitData(){
+  const g=id=>document.getElementById(id).value;
+  const payload={
+    industry_id:g("f-industry"),
+    aqi:g("f-aqi"),no2_ppm:g("f-no2"),so2_ppm:g("f-so2"),
+    co_ppm:g("f-co"),o3_ppm:g("f-o3"),
+    bod:g("f-bod"),water_no2:g("f-wno2"),ph:g("f-ph"),
+    noise_day_db:g("f-nd"),noise_night_db:g("f-nn"),
+  };
+  const res=await fetch("/submit_environmental_data",{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
+  });
+  const d=await res.json();
+  showToast(d.message||"Submitted","success");
+  document.getElementById("upload-result").innerHTML=
+    `<div class="alert-notice success" style="margin-bottom:12px">✅ Data recorded at ${d.timestamp}</div>`;
+  await renderAirPollutants("m-air");
+}
+document.addEventListener("DOMContentLoaded",async()=>{
+  await initMap("m-map");
+  await renderAirPollutants("m-air");
+});
+</script>
+</body></html>

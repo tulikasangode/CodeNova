@@ -1,0 +1,66 @@
+{
+  "stations": [
+    {
+      "id": 1,
+      "name": "Steel Plant Alpha",
+      "location": "Mumbai Industrial Zone",
+      "sector": "Steel",
+      "lat": 19.076,
+      "lng": 72.877,
+      "readings": {
+        "Air": 172,
+        "Water": 85,
+        "Noise": 91
+      }
+    },
+    {
+      "id": 2,
+      "name": "Cement Factory Beta",
+      "location": "Pune Industrial Area",
+      "sector": "Cement",
+      "lat": 18.520,
+      "lng": 73.856,
+      "readings": {
+        "Air": 130,
+        "Water": 60,
+        "Noise": 75
+      }
+    },
+    {
+      "id": 3,
+      "name": "Power Plant Gamma",
+      "location": "Nashik Power Corridor",
+      "sector": "Energy",
+      "lat": 19.997,
+      "lng": 73.789,
+      "readings": {
+        "Air": 160,
+        "Water": 40,
+        "Noise": 85
+      }
+    },
+    {
+      "id": 4,
+      "name": "Chemical Works Delta",
+      "location": "Thane Chemical Hub",
+      "sector": "Chemical",
+      "lat": 19.218,
+      "lng": 72.978,
+      "readings": {
+        "Air": 145,
+        "Water": 95,
+        "Noise": 78
+      }
+    }
+  ],
+  "limits": {
+    "Air": 150,
+    "Water": 70,
+    "Noise": 80
+  },
+  "units": {
+    "Air": "AQI",
+    "Water": "ppm",
+    "Noise": "dB"
+  }
+}

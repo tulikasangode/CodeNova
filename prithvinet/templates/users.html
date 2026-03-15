@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>User Management – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Users</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <span class="nav-role-badge">⚡ Super Admin</span>
+    <li><a href="/superadmin/dashboard">← Dashboard</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user"><div class="sb-avatar">👥</div>
+    <div class="sb-name">{{ session.full_name }}</div>
+    <div class="sb-role">Super Admin</div></div>
+  <ul class="sb-nav">
+    <li><a href="#add-user"><span class="ico">➕</span> Add User</a></li>
+    <li><a href="#user-list"><span class="ico">👥</span> All Users</a></li>
+    <div class="sb-divider"></div>
+    <li><a href="/superadmin/dashboard"><span class="ico">📊</span> Dashboard</a></li>
+    <li><a href="/analytics"><span class="ico">📈</span> Analytics</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr">
+    <h1>User Management</h1>
+    <p>Add, view, and remove system users. Superadmin only.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 2fr;gap:20px">
+
+    <!-- Add user form -->
+    <div class="card" id="add-user" style="align-self:start">
+      <div class="card-head"><span class="card-title">➕ Add New User</span></div>
+      <div class="card-body">
+        <div id="add-result"></div>
+
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" id="u-username" class="form-ctrl" placeholder="e.g. riya_officer">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="u-password" class="form-ctrl" placeholder="Set password">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="u-name" class="form-ctrl" placeholder="e.g. Riya Sharma">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select id="u-role" class="form-ctrl">
+            <option value="citizen">👤 Citizen</option>
+            <option value="industry">🏭 Industry</option>
+            <option value="monitoring">🔬 Monitoring</option>
+            <option value="regional">🏛️ Regional</option>
+            <option value="superadmin">⚡ Super Admin</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Region</label>
+          <input type="text" id="u-region" class="form-ctrl" placeholder="e.g. Maharashtra">
+        </div>
+
+        <button class="btn btn-primary w-full" onclick="addUser()">Create User →</button>
+      </div>
+    </div>
+
+    <!-- Users table -->
+    <div class="card" id="user-list">
+      <div class="card-head">
+        <span class="card-title">👥 System Users</span>
+        <span class="badge badge-gray" id="user-count">{{ users|length }}</span>
+      </div>
+      <div class="card-body-0">
+        <div class="tbl-wrap">
+          <table id="users-table">
+            <thead>
+              <tr><th>#</th><th>Username</th><th>Full Name</th><th>Role</th><th>Region</th><th>Action</th></tr>
+            </thead>
+            <tbody id="users-tbody">
+            {% for u in users %}
+            <tr id="user-row-{{u.id}}">
+              <td class="text-muted text-sm">{{u.id}}</td>
+              <td><strong>{{u.username}}</strong></td>
+              <td>{{u.full_name or '–'}}</td>
+              <td>
+                {% set rc={'superadmin':'badge-amber','regional':'badge-blue',
+                           'monitoring':'badge-teal','industry':'badge-green','citizen':'badge-gray'} %}
+                <span class="badge {{rc.get(u.role,'badge-gray')}}">
+                  {% if u.role=='superadmin' %}⚡{% elif u.role=='regional' %}🏛️
+                  {% elif u.role=='monitoring' %}🔬{% elif u.role=='industry' %}🏭
+                  {% else %}👤{% endif %} {{u.role}}
+                </span>
+              </td>
+              <td class="text-muted">{{u.region or '–'}}</td>
+              <td>
+                {% if u.id != session.uid %}
+                <button class="btn btn-sm btn-danger" onclick="deleteUser({{u.id}}, '{{u.username}}')">
+                  Delete
+                </button>
+                {% else %}
+                <span class="badge badge-green text-xs">You</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Role permissions reference -->
+  <div class="card mt-6" style="margin-top:20px;background:var(--g50)">
+    <div class="card-body">
+      <h3 style="font-family:var(--font-disp);font-size:14.5px;font-weight:700;color:var(--g800);margin-bottom:14px">
+        🔐 Role Permissions Reference</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+        {% for icon,role,perms in [
+          ("👤","Citizen","View public dashboard, view alerts, view charts and map"),
+          ("🏭","Industry","Submit pollution readings, view emission history, view compliance"),
+          ("🔬","Monitoring","Upload monitoring data, verify reports, manage stations, resolve alerts"),
+          ("🏛️","Regional","Monitor regional industries, review reports, escalate violations, export CSV"),
+          ("⚡","Super Admin","Full access: manage users, industries, view national data, all alerts"),
+        ] %}
+        <div style="background:#fff;border:1px solid var(--border2);border-radius:var(--r);padding:14px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">{{icon}} {{role}}</div>
+          <p class="text-xs text-muted">{{perms}}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script>
+async function addUser() {
+  const g = id => document.getElementById(id).value.trim();
+  const username = g("u-username"), password = g("u-password"),
+        role = g("u-role"), full_name = g("u-name"), region = g("u-region");
+
+  if (!username || !password) {
+    showToast("Username and password are required.", "error"); return;
+  }
+
+  const r = await fetch("/users/add", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({username, password, role, full_name, region})
+  });
+  const d = await r.json();
+
+  if (d.success) {
+    showToast(d.message, "success");
+    document.getElementById("add-result").innerHTML =
+      `<div class="alert-notice success" style="margin-bottom:12px">✅ ${d.message}</div>`;
+    // Refresh page to show new user
+    setTimeout(() => location.reload(), 1200);
+  } else {
+    showToast(d.error || "Failed to create user.", "error");
+    document.getElementById("add-result").innerHTML =
+      `<div class="alert-notice danger" style="margin-bottom:12px">❌ ${d.error}</div>`;
+  }
+}
+
+async function deleteUser(uid, uname) {
+  if (!confirm(`Delete user "${uname}"? This cannot be undone.`)) return;
+
+  const r = await fetch(`/users/delete/${uid}`, {method:"POST"});
+  const d = await r.json();
+
+  if (d.success) {
+    showToast(`User "${uname}" deleted.`, "success");
+    const row = document.getElementById(`user-row-${uid}`);
+    if (row) row.style.opacity = "0.3";
+    setTimeout(() => location.reload(), 900);
+  } else {
+    showToast(d.error || "Failed to delete.", "error");
+  }
+}
+</script>
+</body></html>

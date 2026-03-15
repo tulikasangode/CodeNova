@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analytics – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Analytics</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <span class="nav-role-badge">📊 Analytics</span>
+    <li><a href="/superadmin/dashboard">← Dashboard</a></li>
+    <li><a href="/report">📋 Report</a></li>
+    <li><a href="/api/export-csv" class="btn btn-sm btn-amber">⬇ CSV</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user"><div class="sb-avatar">📊</div>
+    <div class="sb-name">{{ session.full_name }}</div>
+    <div class="sb-role">{{ session.role }}</div></div>
+  <ul class="sb-nav">
+    <li><a href="#kpi-sec"><span class="ico">🔢</span> KPIs</a></li>
+    <li><a href="#forecast-sec"><span class="ico">🔮</span> Forecasts</a></li>
+    <li><a href="#heatmap-sec"><span class="ico">🗺️</span> Heatmap</a></li>
+    <li><a href="#drill-sec"><span class="ico">🏭</span> Industry Drill</a></li>
+    <li><a href="#matrix-sec"><span class="ico">✅</span> Compliance</a></li>
+    <li><a href="#top-viol"><span class="ico">🚨</span> Top Violators</a></li>
+    <div class="sb-divider"></div>
+    <li><a href="/report"><span class="ico">📋</span> Full Report</a></li>
+    <li><a href="/api/export-csv"><span class="ico">⬇</span> Export CSV</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr">
+    <div class="page-hdr-row">
+      <div><h1>Analytics &amp; Forecasting</h1>
+        <p>Trend predictions, compliance matrix, and per-industry drill-downs.</p></div>
+      <a href="/api/export-csv" class="btn btn-amber btn-sm">⬇ Export Data</a>
+    </div>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="stat-grid" id="kpi-sec">
+    <div class="stat-card c-blue"><div class="stat-icon">🗃️</div>
+      <div class="stat-val">{{ total_reads }}</div>
+      <div class="stat-label">Total Readings</div></div>
+    <div class="stat-card c-red"><div class="stat-icon">⚠️</div>
+      <div class="stat-val">{{ viol_rate }}<span class="stat-unit">%</span></div>
+      <div class="stat-label">Violation Rate</div></div>
+    <div class="stat-card c-green"><div class="stat-icon">🏭</div>
+      <div class="stat-val">{{ industries|length }}</div>
+      <div class="stat-label">Industries Tracked</div></div>
+    <div class="stat-card c-amber"><div class="stat-icon">🔮</div>
+      <div class="stat-val">3</div>
+      <div class="stat-label">Day Forecast Horizon</div></div>
+  </div>
+
+  <!-- Forecast section -->
+  <div id="forecast-sec" class="sec-row mt-4" style="margin-top:28px">
+    <h2 class="sec-title">🔮 3-Day Pollution <span>Forecasts</span></h2>
+    <p class="text-sm text-muted">Linear regression on 14-day history · ✦ = predicted</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:28px" id="forecast-cards">
+    {% for param, icon, label, badge in [
+        ('aqi','💨','Air Quality Index','badge-green'),
+        ('bod','💧','Water BOD','badge-blue'),
+        ('noise_day_db','🔊','Day Noise','badge-amber')
+    ] %}
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">{{icon}} {{label}}</span>
+        <span class="badge {{badge}}" id="trend-{{param}}">–</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-box" style="height:220px"><canvas id="fc-{{param}}"></canvas></div>
+        <div id="fc-mini-{{param}}" style="margin-top:14px"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Air sub-pollutants forecast -->
+  <div class="charts-grid mb-6">
+    <div class="card">
+      <div class="card-head"><span class="card-title">Air Pollutants Trend (NO₂ / SO₂ / CO / O₃)</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="a-multi"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Noise Day vs Night Trend</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="a-noise"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="card mb-6" id="heatmap-sec">
+    <div class="card-head">
+      <span class="card-title">🗺️ AQI Pollution Heatmap</span>
+      <p class="text-sm text-muted">Colour intensity = AQI level</p>
+    </div>
+    <div class="card-body-0">
+      <div class="map-container" id="an-map"></div>
+    </div>
+  </div>
+
+  <!-- Per-industry drill-down -->
+  <div class="card mb-6" id="drill-sec">
+    <div class="card-head">
+      <span class="card-title">🏭 Per-Industry Drill-Down</span>
+      <select id="drill-sel" class="form-ctrl" style="width:240px" onchange="loadDrill()">
+        {% for i in industries %}
+        <option value="{{ i.id }}">{{ i.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div><div class="chart-box" style="height:240px"><canvas id="drill-air"></canvas></div></div>
+        <div><div class="chart-box" style="height:240px"><canvas id="drill-water"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compliance matrix -->
+  <div class="card mb-6" id="matrix-sec">
+    <div class="card-head">
+      <span class="card-title">✅ Compliance Matrix</span>
+      <div style="display:flex;gap:10px;font-size:12px;align-items:center">
+        <span><span class="status-dot dot-green"></span>Compliant</span>
+        <span><span class="status-dot dot-red"></span>Violation</span>
+      </div>
+    </div>
+    <div class="card-body-0">
+      <div class="tbl-wrap">
+        <table id="matrix-table">
+          <thead>
+            <tr>
+              <th>Industry</th><th>Sector</th>
+              <th>AQI</th><th>NO₂</th><th>SO₂</th><th>CO</th>
+              <th>BOD</th><th>W-NO₂</th><th>pH</th>
+              <th>Noise/Day</th><th>Noise/Night</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-body">
+            <tr><td colspan="11" class="text-center text-muted" style="padding:24px">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top violators -->
+  <div class="card" id="top-viol">
+    <div class="card-head"><span class="card-title">🚨 Top Active Violators</span></div>
+    <div class="card-body">
+      {% if top_violators %}
+      {% for v in top_violators %}
+      <div style="display:flex;justify-content:space-between;align-items:center;
+                  padding:10px 0;border-bottom:1px solid var(--border2)">
+        <span style="font-weight:600;font-size:14px">{{ v.name }}</span>
+        <span class="badge badge-red">{{ v.cnt }} active alerts</span>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="text-muted text-center" style="padding:16px 0">✅ No active violations.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static',filename='js/charts.js') }}"></script>
+<script>
+// ── Forecast mini-cards ───────────────────────────────────────────
+function fcMini(param, forecast, limit) {
+  const units = {aqi:"AQI", bod:"mg/L", noise_day_db:"dB"};
+  const el = document.getElementById(`fc-mini-${param}`);
+  if (!el) return;
+  el.innerHTML = forecast.map(f => {
+    const bad = f.value > limit;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;
+              padding:5px 10px;border-radius:6px;margin-bottom:4px;
+              background:${bad?'var(--red-l)':'var(--g50)'}">
+      <span style="font-size:11.5px;color:var(--tx-muted)">${f.date}</span>
+      <strong class="${bad?'val-bad':'val-good'}" style="font-size:13px">
+        ${f.value} ${units[param]||''} ${bad?'⚠️':'✅'}
+      </strong>
+    </div>`;
+  }).join('');
+}
+
+// ── Load all forecasts ────────────────────────────────────────────
+async function loadForecasts() {
+  const data = await (await fetch("/api/predict")).json();
+  const map = {aqi:"fc-aqi", bod:"fc-bod", noise_day_db:"fc-noise_day_db"};
+
+  for (const [param, canvasId] of Object.entries(map)) {
+    const d = data[param]; if (!d) continue;
+
+    const col = {aqi:"#22a050", bod:"#2563eb", noise_day_db:"#e8a020"}[param];
+    const allLabels = [...d.labels, ...d.future_labels];
+    const canvas = document.getElementById(canvasId); if (!canvas) continue;
+    if (canvas._chart) canvas._chart.destroy();
+
+    canvas._chart = new Chart(canvas, {
+      type: "line",
+      data: { labels: allLabels, datasets: [
+        { label: "Historical", borderColor: col,
+          backgroundColor: col + "22",
+          data: [...d.historical, ...d.future_labels.map(() => null)],
+          borderWidth: 2.5, pointRadius: 3, fill: true, tension: .35, spanGaps: false },
+        { label: "Forecast", borderColor: col, borderDash: [6,4],
+          data: [...d.labels.map(() => null), d.historical[d.historical.length-1], ...d.forecast],
+          borderWidth: 2, pointRadius: 5, pointStyle: "star",
+          backgroundColor: "transparent", fill: false, spanGaps: true },
+        { label: `Limit (${d.limit})`, borderColor: "#dc2626", borderDash: [4,3],
+          data: allLabels.map(() => d.limit), borderWidth: 1.5, pointRadius: 0, fill: false }
+      ]},
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position:"top", labels:{boxWidth:12} },
+                   tooltip: { mode:"index", intersect:false } },
+        scales: { x: { grid:{color:"rgba(0,0,0,.04)"}, ticks:{maxTicksLimit:7} },
+                  y: { beginAtZero:true, grid:{color:"rgba(0,0,0,.04)"} } } }
+    });
+
+    // Badge
+    const badge = document.getElementById(`trend-${param}`);
+    if (badge) {
+      const icons = {rising:"📈 Rising", falling:"📉 Falling", stable:"➡ Stable"};
+      badge.textContent = icons[d.trend] || d.trend;
+      badge.className = `badge ${d.trend==="rising"?"badge-red":d.trend==="falling"?"badge-green":"badge-amber"}`;
+    }
+
+    // Mini forecast cards
+    const miniItems = d.future_labels.map((dt,i) => ({date:dt, value:d.forecast[i]}));
+    fcMini(param, miniItems, d.limit);
+  }
+}
+
+// ── Per-industry drill-down ───────────────────────────────────────
+let drillCharts = {};
+async function loadDrill() {
+  const id = document.getElementById("drill-sel").value;
+  const data = await (await fetch(`/api/industry-history/${id}`)).json();
+
+  // Air chart: AQI + NO2 + SO2
+  const airCanvas = document.getElementById("drill-air");
+  if (airCanvas) {
+    if (airCanvas._chart) airCanvas._chart.destroy();
+    const labels = (data.aqi || data.no2_ppm || data.so2_ppm || {labels:[]}).labels || [];
+    airCanvas._chart = new Chart(airCanvas, {
+      type:"line",
+      data:{ labels, datasets:[
+        {label:"AQI",data:data.aqi?.values||[], borderColor:"#22a050",backgroundColor:"#22a05022",fill:true,borderWidth:2.5,pointRadius:3,tension:.35},
+        {label:"NO₂ ×1000",data:(data.no2_ppm?.values||[]).map(v=>v*1000), borderColor:"#2563eb",fill:false,borderWidth:2,tension:.35},
+        {label:"SO₂ ×1000",data:(data.so2_ppm?.values||[]).map(v=>v*1000), borderColor:"#e8a020",fill:false,borderWidth:2,tension:.35},
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{position:"top",labels:{boxWidth:12}},tooltip:{mode:"index",intersect:false}},
+        scales:{x:{grid:{color:"rgba(0,0,0,.04)"}},y:{beginAtZero:true,grid:{color:"rgba(0,0,0,.04)"}}}}
+    });
+  }
+
+  // Water chart: BOD + pH
+  const waterCanvas = document.getElementById("drill-water");
+  if (waterCanvas) {
+    if (waterCanvas._chart) waterCanvas._chart.destroy();
+    const labels = (data.bod || data.ph || {labels:[]}).labels || [];
+    waterCanvas._chart = new Chart(waterCanvas, {
+      type:"line",
+      data:{labels, datasets:[
+        {label:"BOD (mg/L)",data:data.bod?.values||[], borderColor:"#2563eb",backgroundColor:"#2563eb22",fill:true,borderWidth:2.5,pointRadius:3,tension:.35,yAxisID:"y"},
+        {label:"pH",data:data.ph?.values||[], borderColor:"#0d9488",fill:false,borderWidth:2,tension:.35,yAxisID:"yph"},
+        {label:"Noise/Day",data:data.noise_day_db?.values||[], borderColor:"#e8a020",fill:false,borderWidth:2,tension:.35,yAxisID:"y"},
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{position:"top",labels:{boxWidth:12}}},
+        scales:{
+          x:{grid:{color:"rgba(0,0,0,.04)"}},
+          y:{beginAtZero:true,grid:{color:"rgba(0,0,0,.04)"},title:{display:true,text:"mg/L · dB"}},
+          yph:{position:"right",min:4,max:10,grid:{display:false},title:{display:true,text:"pH"}},
+        }}
+    });
+  }
+}
+
+// ── Compliance matrix ─────────────────────────────────────────────
+async function loadMatrix() {
+  const data = await (await fetch("/api/compliance-matrix")).json();
+  const tbody = document.getElementById("matrix-body");
+  if (!tbody) return;
+
+  const cell = (obj) => {
+    if (!obj || obj.val == null) return `<td class="text-muted text-xs">–</td>`;
+    return `<td>
+      <span class="${obj.ok?'val-good':'val-bad'}" style="font-size:13px;font-weight:700">
+        ${obj.ok?'✅':'❌'} ${obj.val}
+      </span>
+    </td>`;
+  };
+
+  tbody.innerHTML = data.map(row => `
+    <tr>
+      <td><strong>${row.name}</strong></td>
+      <td><span class="badge badge-teal">${row.sector}</span></td>
+      ${cell(row.aqi)}${cell(row.no2)}${cell(row.so2)}${cell(row.co)}
+      ${cell(row.bod)}${cell(row.wno2)}${cell(row.ph)}${cell(row.nd)}${cell(row.nn)}
+    </tr>
+  `).join('');
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadForecasts();
+  await initMap("an-map", {heatmap: true});
+  await renderAirPollutants("a-multi");
+  await renderNoiseChart("a-noise");
+  await loadDrill();
+  await loadMatrix();
+});
+</script>
+</body></html>

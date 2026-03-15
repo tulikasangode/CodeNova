@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Admin – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Super Admin</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <span class="nav-role-badge">⚡ Super Admin</span>
+    <li><a href="/alerts">🚨 Alerts</a></li>
+    <li><a href="/analytics">📊 Analytics</a></li>
+    <li><a href="/report">📋 Report</a></li>
+    <li><a href="/users">👥 Users</a></li>
+    <li><a href="/api/export-csv" class="btn btn-sm btn-amber">⬇ Export CSV</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user">
+    <div class="sb-avatar">⚡</div>
+    <div class="sb-name">{{ session.full_name }}</div>
+    <div class="sb-role">Super Admin</div>
+  </div>
+  <ul class="sb-nav">
+    <li><a href="#overview"><span class="ico">📊</span> Overview</a></li>
+    <li><a href="#charts"><span class="ico">📈</span> Charts</a></li>
+    <li><a href="#map-sec"><span class="ico">🗺️</span> Heatmap</a></li>
+    <li><a href="#industries-sec"><span class="ico">🏭</span> Industries</a></li>
+    <li><a href="#users-sec"><span class="ico">👥</span> Users</a></li>
+    <li><a href="#alerts-sec"><span class="ico">🚨</span> Alerts</a></li>
+    <div class="sb-divider"></div>
+    <li><a href="/alerts"><span class="ico">📋</span> All Alerts</a></li>
+    <div class="sb-divider"></div>
+    <li><a href="/analytics"><span class="ico">📊</span> Analytics</a></li>
+    <li><a href="/report"><span class="ico">📋</span> Report</a></li>
+    <li><a href="/users"><span class="ico">👥</span> Users</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr" id="overview">
+    <div class="page-hdr-row">
+      <div><h1>National Dashboard</h1><p>Full environmental oversight across all regions.</p></div>
+      <a href="/api/export-csv" class="btn btn-amber btn-sm">⬇ Export CSV</a>
+    </div>
+  </div>
+
+  {% if stats.critical_alerts > 0 %}
+  <div class="alert-notice danger">
+    🚨 <strong>{{ stats.critical_alerts }} Critical violations</strong> require immediate attention.
+    <a href="/alerts" style="margin-left:8px;color:var(--red);text-decoration:underline">View alerts →</a>
+  </div>
+  {% endif %}
+
+  <!-- Stats -->
+  <div class="stat-grid">
+    <div class="stat-card c-green"><div class="stat-icon">💨</div>
+      <div class="stat-val">{{ stats.avg_aqi }}<span class="stat-unit">AQI</span></div>
+      <div class="stat-label">National Avg AQI</div></div>
+    <div class="stat-card c-blue"><div class="stat-icon">💧</div>
+      <div class="stat-val">{{ stats.avg_bod }}<span class="stat-unit">mg/L</span></div>
+      <div class="stat-label">Avg BOD</div></div>
+    <div class="stat-card c-teal"><div class="stat-icon">🧪</div>
+      <div class="stat-val">{{ stats.avg_ph }}</div>
+      <div class="stat-label">Avg pH</div></div>
+    <div class="stat-card c-amber"><div class="stat-icon">🔊</div>
+      <div class="stat-val">{{ stats.avg_noise }}<span class="stat-unit">dB</span></div>
+      <div class="stat-label">Avg Day Noise</div></div>
+    <div class="stat-card c-red"><div class="stat-icon">🚨</div>
+      <div class="stat-val">{{ stats.active_alerts }}</div>
+      <div class="stat-label">Active Alerts</div></div>
+    <div class="stat-card c-green"><div class="stat-icon">🏭</div>
+      <div class="stat-val">{{ stats.total_industries }}</div>
+      <div class="stat-label">Monitored Industries</div></div>
+    <div class="stat-card c-blue"><div class="stat-icon">🗃️</div>
+      <div class="stat-val">{{ stats.total_readings }}</div>
+      <div class="stat-label">Total Readings</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div id="charts" class="charts-grid mb-6">
+    <div class="card">
+      <div class="card-head"><span class="card-title">AQI Trend (14 days)</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-outline" onclick="renderAQITrend('c-aqi')">AQI</button>
+          <button class="btn btn-sm btn-outline" onclick="renderAirPollutants('c-aqi')">NO₂/SO₂/CO/O₃</button>
+        </div>
+      </div>
+      <div class="card-body"><div class="chart-box"><canvas id="c-aqi"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Industry Comparison</span>
+        <div style="display:flex;gap:5px">
+          <button class="btn btn-sm btn-outline" onclick="renderIndustryBar('c-ind','aqi')">AQI</button>
+          <button class="btn btn-sm btn-outline" onclick="renderIndustryBar('c-ind','bod')">BOD</button>
+          <button class="btn btn-sm btn-outline" onclick="renderIndustryBar('c-ind','noise_day')">Noise</button>
+        </div>
+      </div>
+      <div class="card-body"><div class="chart-box"><canvas id="c-ind"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Water Quality</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="c-water"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Noise Pollution</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="c-noise"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Heatmap -->
+  <div class="card mb-6" id="map-sec">
+    <div class="card-head"><span class="card-title">🗺️ AQI Pollution Heatmap</span>
+      <span class="badge badge-green">{{ industries|length }} stations</span></div>
+    <div class="card-body-0"><div class="map-container" id="sa-map"></div></div>
+  </div>
+
+  <!-- Industries table -->
+  <div class="card mb-6" id="industries-sec">
+    <div class="card-head"><span class="card-title">🏭 Registered Industries</span>
+      <span class="badge badge-blue">{{ industries|length }}</span></div>
+    <div class="card-body-0"><div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Sector</th><th>Location</th><th>Region</th></tr></thead>
+        <tbody>
+        {% for ind in industries %}
+        <tr><td>{{ind.id}}</td><td><strong>{{ind.name}}</strong></td>
+          <td><span class="badge badge-teal">{{ind.sector}}</span></td>
+          <td class="text-muted">{{ind.location}}</td>
+          <td class="text-muted">{{ind.region}}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+
+  <!-- Users table -->
+  <div class="card mb-6" id="users-sec">
+    <div class="card-head"><span class="card-title">👥 System Users</span>
+      <span class="badge badge-gray">{{ users|length }}</span></div>
+    <div class="card-body-0"><div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Username</th><th>Full Name</th><th>Role</th><th>Region</th></tr></thead>
+        <tbody>
+        {% for u in users %}
+        <tr><td>{{u.id}}</td><td><strong>{{u.username}}</strong></td>
+          <td>{{u.full_name}}</td>
+          <td>{% set rc={'superadmin':'badge-amber','regional':'badge-blue','monitoring':'badge-teal','industry':'badge-green','citizen':'badge-gray'} %}
+            <span class="badge {{rc.get(u.role,'badge-gray')}}">{{u.role}}</span></td>
+          <td class="text-muted">{{u.region}}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="card" id="alerts-sec">
+    <div class="card-head"><span class="card-title">🚨 Active Alerts</span>
+      <a href="/alerts" class="btn btn-sm btn-outline">View All</a></div>
+    <div class="card-body-0"><div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Industry</th><th>Region</th><th>Type</th><th>Parameter</th><th>Value</th><th>Limit</th><th>Severity</th><th>Time</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for a in alerts %}
+        <tr>
+          <td><strong>{{a.industry_name or '–'}}</strong></td>
+          <td class="text-muted text-sm">{{a.region or '–'}}</td>
+          <td>{% if a.pollution_type=='Air' %}<span class="badge badge-green">💨 Air</span>
+              {% elif a.pollution_type=='Water' %}<span class="badge badge-blue">💧 Water</span>
+              {% else %}<span class="badge badge-amber">🔊 Noise</span>{% endif %}</td>
+          <td><code style="font-size:12px;background:var(--g50);padding:2px 6px;border-radius:4px">{{a.parameter}}</code></td>
+          <td class="val-bad">{{a.value}}</td>
+          <td class="text-muted">{{a.limit_value}}</td>
+          <td>{% if a.severity=='Critical' %}<span class="badge badge-critical">Critical</span>
+              {% else %}<span class="badge badge-amber">Warning</span>{% endif %}</td>
+          <td class="text-sm text-muted">{{a.timestamp[:16]}}</td>
+          <td><button class="btn btn-sm btn-success" onclick="resolveAlert({{a.id}})">Resolve</button></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted" style="padding:24px">✅ No active alerts</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static',filename='js/charts.js') }}"></script>
+<script>
+async function resolveAlert(id){
+  const r=await fetch(`/alerts/resolve/${id}`,{method:"POST"});
+  const d=await r.json();
+  if(d.success){showToast("Alert resolved","success");setTimeout(()=>location.reload(),900)}
+}
+document.addEventListener("DOMContentLoaded",async()=>{
+  await initMap("sa-map",{heatmap:true});
+  await renderAQITrend("c-aqi");
+  await renderIndustryBar("c-ind","aqi");
+  await renderWaterChart("c-water");
+  await renderNoiseChart("c-noise");
+});
+</script>
+</body></html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Environmental Report – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Report</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <li><a href="/analytics">← Analytics</a></li>
+    <li><a href="/api/export-csv" class="btn btn-sm btn-amber">⬇ Export CSV</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user"><div class="sb-avatar">📋</div>
+    <div class="sb-name">{{ session.full_name }}</div>
+    <div class="sb-role">{{ session.role }}</div></div>
+  <ul class="sb-nav">
+    <li><a href="#param-stats"><span class="ico">📊</span> Parameter Stats</a></li>
+    <li><a href="#readings-sec"><span class="ico">🗃️</span> Readings Table</a></li>
+    <div class="sb-divider"></div>
+    <li><a href="/analytics"><span class="ico">🔮</span> Analytics</a></li>
+    <li><a href="/api/export-csv"><span class="ico">⬇</span> Export CSV</a></li>
+    <li><a href="/alerts"><span class="ico">🚨</span> Alerts</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr">
+    <div class="page-hdr-row">
+      <div><h1>Environmental Report</h1>
+        <p>Full parameter averages and historical readings.</p></div>
+      <a href="/api/export-csv" class="btn btn-amber btn-sm">⬇ Download CSV</a>
+    </div>
+  </div>
+
+  <!-- Filter bar -->
+  <div class="card mb-6">
+    <div class="card-body" style="padding:16px 20px">
+      <form method="GET" action="/report" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="form-group mb-0">
+          <label class="form-label">Filter by Industry</label>
+          <select name="industry_id" class="form-ctrl" style="min-width:220px">
+            <option value="">All Industries</option>
+            {% for i in industries %}
+            <option value="{{i.id}}" {{'selected' if sel_industry==i.id}}>{{i.name}}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Apply Filter</button>
+        {% if sel_industry %}
+        <a href="/report" class="btn btn-outline">Clear</a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- Parameter statistics summary -->
+  {% if param_stats %}
+  <div id="param-stats" class="sec-row">
+    <h2 class="sec-title">📊 Parameter <span>Statistics</span></h2>
+  </div>
+
+  <!-- Air parameters -->
+  <div class="card mb-4">
+    <div class="card-head"><span class="card-title">💨 Air Quality Parameters</span></div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px">
+        {% for icon, label, avg_val, max_val, limit_val in [
+          ("💨","AQI",         param_stats.avg_aqi,  param_stats.max_aqi,  150),
+          ("🔬","NO₂ (ppm)",   param_stats.avg_no2,  param_stats.max_no2,  0.10),
+          ("🏭","SO₂ (ppm)",   param_stats.avg_so2,  param_stats.max_so2,  0.075),
+          ("🌫️","CO (ppm)",    param_stats.avg_co,   param_stats.max_co,   9.0),
+          ("☁️","O₃ (ppm)",    param_stats.avg_o3,   param_stats.max_o3,   0.070),
+        ] %}
+        <div style="background:var(--g50);border:1px solid var(--border2);border-radius:var(--r);padding:14px">
+          <div style="font-size:13px;font-weight:600;color:var(--g800);margin-bottom:8px">{{icon}} {{label}}</div>
+          <div style="font-size:11.5px;color:var(--tx-muted)">Avg: <strong class="{{'val-bad' if avg_val and avg_val>limit_val else 'val-good'}}">{{avg_val or '–'}}</strong></div>
+          <div style="font-size:11.5px;color:var(--tx-muted)">Max: <strong class="{{'val-bad' if max_val and max_val>limit_val else ''}}">{{max_val or '–'}}</strong></div>
+          <div style="font-size:11px;color:var(--tx-muted);margin-top:4px">Limit: {{limit_val}}</div>
+          {% if avg_val %}
+          <div class="prog-bar" style="margin-top:8px">
+            <div class="prog-fill" style="width:{{[[(avg_val/limit_val*100)|round,0]|max,100]|min}}%;
+              background:{{'var(--red)' if avg_val>limit_val else 'var(--g500)'}}"></div>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Water & Noise parameters -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px">
+    <div class="card">
+      <div class="card-head"><span class="card-title">💧 Water Quality</span></div>
+      <div class="card-body">
+        {% for icon,label,avg_val,max_val,limit_val in [
+          ("💧","BOD (mg/L)",    param_stats.avg_bod,  param_stats.max_bod,  30),
+          ("🔵","Water NO₂",    param_stats.avg_wno2, param_stats.max_wno2, 10),
+        ] %}
+        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border2)">
+          <span style="font-size:13.5px;font-weight:600">{{icon}} {{label}}</span>
+          <div style="text-align:right">
+            <div class="text-sm {{'val-bad' if avg_val and avg_val>limit_val else 'val-good'}}">Avg: {{avg_val or '–'}}</div>
+            <div class="text-xs text-muted">Max: {{max_val or '–'}} · Limit: {{limit_val}}</div>
+          </div>
+        </div>
+        {% endfor %}
+        <div style="display:flex;justify-content:space-between;padding:10px 0">
+          <span style="font-size:13.5px;font-weight:600">🧪 pH</span>
+          <div style="text-align:right">
+            <div class="text-sm {{'val-bad' if param_stats.avg_ph and (param_stats.avg_ph<6.5 or param_stats.avg_ph>8.5) else 'val-good'}}">
+              Avg: {{param_stats.avg_ph or '–'}}</div>
+            <div class="text-xs text-muted">Range: {{param_stats.min_ph or '–'}} – {{param_stats.max_ph or '–'}} · Safe: 6.5–8.5</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="card-title">🔊 Noise Pollution</span></div>
+      <div class="card-body">
+        {% for icon,label,avg_val,max_val,limit_val in [
+          ("🔊","Day Level (dB)",   param_stats.avg_nd, param_stats.max_nd, 75),
+          ("🌙","Night Level (dB)", param_stats.avg_nn, param_stats.max_nn, 65),
+        ] %}
+        <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border2)">
+          <span style="font-size:13.5px;font-weight:600">{{icon}} {{label}}</span>
+          <div style="text-align:right">
+            <div class="text-sm {{'val-bad' if avg_val and avg_val>limit_val else 'val-good'}}">Avg: {{avg_val or '–'}} dB</div>
+            <div class="text-xs text-muted">Max: {{max_val or '–'}} · Limit: {{limit_val}} dB</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Full readings table -->
+  <div class="card" id="readings-sec">
+    <div class="card-head">
+      <span class="card-title">🗃️ Environmental Readings</span>
+      <span class="badge badge-blue">Last 100</span>
+    </div>
+    <div class="card-body-0">
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Industry</th><th>Sector</th>
+              <th>AQI</th><th>NO₂</th><th>SO₂</th><th>CO</th><th>O₃</th>
+              <th>BOD</th><th>pH</th>
+              <th>Noise/D</th><th>Noise/N</th>
+              <th>By</th><th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+          {% for r in readings %}
+          <tr>
+            <td class="text-xs text-muted">{{r.id}}</td>
+            <td><strong>{{r.industry_name or '–'}}</strong></td>
+            <td class="text-xs">{% if r.sector %}<span class="badge badge-teal text-xs">{{r.sector}}</span>{% endif %}</td>
+            <td class="{{'val-bad' if r.aqi and r.aqi>150 else ''}}">{{r.aqi or '–'}}</td>
+            <td class="{{'val-bad' if r.no2_ppm and r.no2_ppm>0.10 else ''}}">{{r.no2_ppm or '–'}}</td>
+            <td class="{{'val-bad' if r.so2_ppm and r.so2_ppm>0.075 else ''}}">{{r.so2_ppm or '–'}}</td>
+            <td class="{{'val-bad' if r.co_ppm and r.co_ppm>9.0 else ''}}">{{r.co_ppm or '–'}}</td>
+            <td class="{{'val-bad' if r.o3_ppm and r.o3_ppm>0.070 else ''}}">{{r.o3_ppm or '–'}}</td>
+            <td class="{{'val-bad' if r.bod and r.bod>30 else ''}}">{{r.bod or '–'}}</td>
+            <td class="{{'val-bad' if r.ph and (r.ph<6.5 or r.ph>8.5) else ''}}">{{r.ph or '–'}}</td>
+            <td class="{{'val-bad' if r.noise_day_db and r.noise_day_db>75 else ''}}">{{r.noise_day_db or '–'}}</td>
+            <td class="{{'val-bad' if r.noise_night_db and r.noise_night_db>65 else ''}}">{{r.noise_night_db or '–'}}</td>
+            <td class="text-xs text-muted">{{r.submitted_by or '–'}}</td>
+            <td class="text-xs text-muted" style="white-space:nowrap">{{r.timestamp[:16]}}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="14" class="text-center text-muted" style="padding:32px">No readings found.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+</body></html>

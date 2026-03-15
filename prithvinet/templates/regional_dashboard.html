@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regional Dashboard – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Regional Office</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <span class="nav-role-badge">🏛️ Regional</span>
+    <li><a href="/alerts">🚨 Alerts</a></li>
+    <li><a href="/api/export-csv" class="btn btn-sm btn-amber">⬇ Export</a></li>
+    <li><a href="/logout">Logout</a></li>
+  </ul>
+</nav>
+
+<div class="dash-wrap">
+<aside class="sidebar">
+  <div class="sb-user"><div class="sb-avatar">🏛️</div>
+    <div class="sb-name">{{session.full_name}}</div>
+    <div class="sb-role">Regional Officer</div></div>
+  <ul class="sb-nav">
+    <li><a href="#overview"><span class="ico">📊</span> Overview</a></li>
+    <li><a href="#charts"><span class="ico">📈</span> Charts</a></li>
+    <li><a href="#map-sec"><span class="ico">🗺️</span> Region Map</a></li>
+    <li><a href="#ind-sec"><span class="ico">🏭</span> Industries</a></li>
+    <li><a href="#alerts-sec"><span class="ico">🚨</span> Violations</a></li>
+  </ul>
+  <div class="sb-bottom"><a href="/logout">🚪 Sign Out</a></div>
+</aside>
+
+<main class="main">
+  <div class="page-hdr" id="overview">
+    <h1>{{region}} Region</h1>
+    <p>Environmental monitoring for {{region}} industrial zone.</p>
+  </div>
+
+  {% if stats.active_alerts > 0 %}
+  <div class="alert-notice warning">⚠️ <strong>{{stats.active_alerts}} active violations</strong> in {{region}} region.
+    <a href="/alerts" style="margin-left:8px;text-decoration:underline">View →</a></div>
+  {% endif %}
+
+  <div class="stat-grid">
+    <div class="stat-card c-green"><div class="stat-icon">💨</div>
+      <div class="stat-val">{{stats.avg_aqi}}<span class="stat-unit">AQI</span></div>
+      <div class="stat-label">Region Avg AQI</div></div>
+    <div class="stat-card c-blue"><div class="stat-icon">💧</div>
+      <div class="stat-val">{{stats.avg_bod}}<span class="stat-unit">mg/L</span></div>
+      <div class="stat-label">Region Avg BOD</div></div>
+    <div class="stat-card c-amber"><div class="stat-icon">🔊</div>
+      <div class="stat-val">{{stats.avg_noise}}<span class="stat-unit">dB</span></div>
+      <div class="stat-label">Avg Noise Level</div></div>
+    <div class="stat-card c-red"><div class="stat-icon">🚨</div>
+      <div class="stat-val">{{stats.active_alerts}}</div>
+      <div class="stat-label">Active Violations</div></div>
+    <div class="stat-card c-green"><div class="stat-icon">🏭</div>
+      <div class="stat-val">{{industries|length}}</div>
+      <div class="stat-label">Industries in Region</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid mb-6" id="charts">
+    <div class="card">
+      <div class="card-head"><span class="card-title">AQI Trend</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="r-aqi"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Industry AQI Comparison</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="r-ind"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Water Quality</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="r-water"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Pollution Distribution</span></div>
+      <div class="card-body"><div class="chart-box"><canvas id="r-pie"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div class="card mb-6" id="map-sec">
+    <div class="card-head"><span class="card-title">🗺️ Region Station Map</span></div>
+    <div class="card-body-0"><div class="map-container" id="r-map"></div></div>
+  </div>
+
+  <!-- Industries -->
+  <div class="card mb-6" id="ind-sec">
+    <div class="card-head"><span class="card-title">🏭 Industries – {{region}}</span>
+      <span class="badge badge-blue">{{industries|length}}</span></div>
+    <div class="card-body-0"><div class="tbl-wrap"><table>
+      <thead><tr><th>Name</th><th>Sector</th><th>Location</th></tr></thead>
+      <tbody>
+      {% for i in industries %}
+      <tr><td><strong>{{i.name}}</strong></td>
+        <td><span class="badge badge-teal">{{i.sector}}</span></td>
+        <td class="text-muted">{{i.location}}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="card" id="alerts-sec">
+    <div class="card-head"><span class="card-title">🚨 Regional Violations</span>
+      <a href="/alerts" class="btn btn-sm btn-outline">All Alerts</a></div>
+    <div class="card-body-0"><div class="tbl-wrap"><table>
+      <thead><tr><th>Industry</th><th>Type</th><th>Parameter</th><th>Value</th><th>Limit</th><th>Severity</th><th>Time</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for a in alerts %}
+      <tr>
+        <td><strong>{{a.industry_name}}</strong></td>
+        <td>{% if a.pollution_type=='Air'%}<span class="badge badge-green">💨</span>
+            {% elif a.pollution_type=='Water'%}<span class="badge badge-blue">💧</span>
+            {% else%}<span class="badge badge-amber">🔊</span>{% endif %}</td>
+        <td><code style="font-size:12px;background:var(--g50);padding:2px 6px;border-radius:4px">{{a.parameter}}</code></td>
+        <td class="val-bad">{{a.value}}</td>
+        <td class="text-muted">{{a.limit_value}}</td>
+        <td>{% if a.severity=='Critical'%}<span class="badge badge-critical">Critical</span>
+            {% else%}<span class="badge badge-amber">Warning</span>{% endif %}</td>
+        <td class="text-sm text-muted">{{a.timestamp[:16]}}</td>
+        <td><button class="btn btn-sm btn-success" onclick="resolveAlert({{a.id}})">Resolve</button></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="text-center text-muted" style="padding:24px">✅ No active violations</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div></div>
+  </div>
+</main>
+</div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static',filename='js/charts.js') }}"></script>
+<script>
+async function resolveAlert(id){
+  const r=await fetch(`/alerts/resolve/${id}`,{method:"POST"});
+  if((await r.json()).success){showToast("Resolved","success");setTimeout(()=>location.reload(),900)}
+}
+document.addEventListener("DOMContentLoaded",async()=>{
+  await initMap("r-map");
+  await renderAQITrend("r-aqi");
+  await renderIndustryBar("r-ind","aqi");
+  await renderWaterChart("r-water");
+  await renderPieDist("r-pie");
+});
+</script>
+</body></html>

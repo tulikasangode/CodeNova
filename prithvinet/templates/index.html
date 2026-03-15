@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrithviNet – Smart Environmental Monitoring</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+  <a href="/" class="nav-brand">
+    <div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div>
+    <span class="nav-brand-sub">Environmental Monitor</span></div>
+  </a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <li><a href="/" class="active">Home</a></li>
+    <li><a href="/alerts">Alerts</a></li>
+    <li><a href="/citizen/dashboard">Public Data</a></li>
+    <li><a href="/login" class="nav-cta btn btn-sm">Sign In →</a></li>
+  </ul>
+</nav>
+<!-- Background Video -->
+<div class="bg-video-wrap">
+  <video autoplay muted loop playsinline class="bg-video">
+    <source src="{{ url_for('static', filename='bgvid.mp4') }}" type="video/mp4">
+  </video>
+  <div class="bg-video-overlay"></div>
+</div>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container" style="position:relative;z-index:1">
+    <div class="hero-badge">🌍 Live Environmental Monitoring </div>
+    <h1>India's <em>Smartest</em><br>Pollution Monitor</h1>
+    <p class="hero-desc">
+      Real-time air, water, and noise pollution tracking across industrial zones.
+      Automatic alerts, trend forecasting, and full public transparency.
+    </p>
+    <div class="hero-btns">
+      <a href="/login" class="btn btn-success btn-xl">Get Started →</a>
+      <a href="/citizen/dashboard" class="btn btn-xl btn-outline"
+         style="border-color:rgba(255,255,255,.25);color:#fff;">View Public Data</a>
+    </div>
+  </div>
+</section>
+
+<!-- Live Snapshot -->
+<section class="snapshot">
+  <div class="container">
+    <div class="sec-row">
+      <div><h2 class="sec-title">Live <span>Snapshot</span></h2>
+        <p class="text-sm text-muted">Updated in real-time from monitoring stations</p></div>
+      <span class="badge badge-green">● Live</span>
+    </div>
+    <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      <div class="stat-card c-green"><div class="stat-icon">💨</div>
+        <div class="stat-val" id="snap-aqi">–</div><div class="stat-label">Avg AQI</div></div>
+      <div class="stat-card c-blue"><div class="stat-icon">💧</div>
+        <div class="stat-val" id="snap-bod">–</div><div class="stat-label">Avg BOD (mg/L)</div></div>
+      <div class="stat-card c-teal"><div class="stat-icon">🧪</div>
+        <div class="stat-val" id="snap-ph">–</div><div class="stat-label">Avg pH</div></div>
+      <div class="stat-card c-amber"><div class="stat-icon">🔊</div>
+        <div class="stat-val" id="snap-noise">–</div><div class="stat-label">Avg Noise (dB)</div></div>
+      <div class="stat-card c-red"><div class="stat-icon">🚨</div>
+        <div class="stat-val" id="snap-alerts">–</div><div class="stat-label">Active Alerts</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Map -->
+<section style="padding:44px 0;background:#fff">
+  <div class="container">
+    <div class="sec-row">
+      <h2 class="sec-title">Station <span>Map</span></h2>
+      <p class="text-sm text-muted">🟢 Safe &nbsp;🟡 Moderate &nbsp;🔴 Violation</p>
+    </div>
+    <div class="map-container" id="map"></div>
+  </div>
+</section>
+
+<!-- Charts -->
+<section style="padding:44px 0;background:var(--bg)">
+  <div class="container">
+    <h2 class="sec-title mb-6">Pollution <span>Trends</span></h2>
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Air Quality Index (14 days)</span>
+          <span class="badge badge-green">AQI</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-aqi"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Industry Comparison</span>
+          <span class="badge badge-blue">AQI avg</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-ind"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Water Quality Trends</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-water"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Noise Levels (Day vs Night)</span></div>
+        <div class="card-body"><div class="chart-box"><canvas id="chart-noise"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section class="features">
+  <div class="container">
+    <div class="text-center">
+      <h2 class="sec-title" style="font-size:26px">Why <span>PrithviNet</span>?</h2>
+    </div>
+    <div class="feature-grid">
+      {% for icon,title,desc in [
+        ("📡","Real-Time Monitoring","Continuous data from industrial stations with live dashboard updates."),
+        ("🚨","Automatic Alerts","Instant notifications when any pollution parameter exceeds its safe limit."),
+        ("🔮","AI Forecasting","Linear regression trend prediction for 3-day ahead pollution forecasts."),
+        ("🗺️","Geo Heatmaps","Visual pollution intensity maps showing hotspots across the region."),
+        ("👁️","Public Transparency","Citizens access real environmental data, promoting accountability."),
+        ("🏭","Industry Portal","Industries submit 10-parameter readings through a guided compliance portal."),
+      ] %}
+      <div class="feature-card">
+        <div class="feat-icon">{{icon}}</div>
+        <h3>{{title}}</h3><p>{{desc}}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Roles Overview -->
+<section style="padding:44px 0;background:#fff">
+  <div class="container">
+    <h2 class="sec-title mb-6 text-center">5-Role <span>Hierarchy</span></h2>
+    <div style="display:flex;gap:0;justify-content:center;flex-wrap:wrap">
+      {% for icon,role,desc,col in [
+        ("👤","Citizen","View public pollution data","badge-gray"),
+        ("🏭","Industry","Submit pollution readings","badge-green"),
+        ("🔬","Monitoring","Upload & verify data","badge-teal"),
+        ("🏛️","Regional Office","Manage regional industries","badge-blue"),
+        ("⚡","Super Admin","National oversight & control","badge-amber"),
+      ] %}
+      <div style="text-align:center;padding:20px 24px;min-width:160px">
+        <div style="font-size:32px;margin-bottom:8px">{{icon}}</div>
+        <span class="badge {{col}}" style="margin-bottom:8px">{{role}}</span>
+        <p class="text-xs text-muted">{{desc}}</p>
+      </div>
+      {% if not loop.last %}
+      <div style="display:flex;align-items:center;color:var(--tx-muted);font-size:20px;padding:0 4px">→</div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="foot-brand">🌿 PrithviNet</div>
+    <p>Smart Environmental Monitoring Platform · Hackathon 2024</p>
+    <ul class="foot-links">
+      <li><a href="/alerts">Alerts</a></li>
+      <li><a href="/citizen/dashboard">Public Dashboard</a></li>
+      <li><a href="/login">Authority Login</a></li>
+    </ul>
+    <p style="opacity:.4;font-size:12px">© 2024 PrithviNet. Built for a cleaner India.</p>
+  </div>
+</footer>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static',filename='js/charts.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded",async()=>{
+  await initMap("map");
+  await renderAQITrend("chart-aqi");
+  await renderIndustryBar("chart-ind","aqi");
+  await renderWaterChart("chart-water");
+  await renderNoiseChart("chart-noise");
+});
+</script>
+</body></html>

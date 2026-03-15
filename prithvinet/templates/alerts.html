@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pollution Alerts – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+</head>
+<body>
+<nav class="navbar">
+  <a href="/" class="nav-brand"><div class="nav-logo">🌿</div>
+    <div><div class="nav-brand-text">PrithviNet</div><span class="nav-brand-sub">Alerts</span></div></a>
+  <button class="hamburger" id="hamburger"><span></span><span></span><span></span></button>
+  <ul class="nav-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/citizen/dashboard">Public Data</a></li>
+    {% if session.role=='superadmin' %}<li><a href="/superadmin/dashboard">Dashboard</a></li>{% endif %}
+    {% if session.username %}<li><a href="/logout">Logout</a></li>
+    {% else %}<li><a href="/login" class="nav-cta btn btn-sm">Login</a></li>{% endif %}
+  </ul>
+</nav>
+
+<div style="padding:32px 0;background:var(--bg);min-height:calc(100vh - 60px)">
+<div class="container">
+
+  <div class="page-hdr page-hdr-row">
+    <div><h1>🚨 Pollution Alerts</h1>
+      <p>All recorded limit violations across monitored facilities.</p></div>
+    {% if session.role in ('superadmin','regional') %}
+    <a href="/api/export-csv" class="btn btn-amber btn-sm">⬇ Export CSV</a>
+    {% endif %}
+  </div>
+
+  <!-- Summary badges -->
+  {% set active_c   = alerts|selectattr('status','eq','Active')|list|length %}
+  {% set resolved_c = alerts|selectattr('status','eq','Resolved')|list|length %}
+  {% set critical_c = alerts|selectattr('severity','eq','Critical')|selectattr('status','eq','Active')|list|length %}
+
+  <div style="display:flex;gap:12px;margin-bottom:22px;flex-wrap:wrap">
+    <div class="card" style="padding:14px 20px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">🚨</span>
+      <div><div style="font-family:var(--font-disp);font-size:24px;font-weight:800;color:var(--red)">{{active_c}}</div>
+        <div class="text-xs text-muted">Active</div></div>
+    </div>
+    <div class="card" style="padding:14px 20px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">⚡</span>
+      <div><div style="font-family:var(--font-disp);font-size:24px;font-weight:800;color:var(--amber)">{{critical_c}}</div>
+        <div class="text-xs text-muted">Critical</div></div>
+    </div>
+    <div class="card" style="padding:14px 20px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">✅</span>
+      <div><div style="font-family:var(--font-disp);font-size:24px;font-weight:800;color:var(--g500)">{{resolved_c}}</div>
+        <div class="text-xs text-muted">Resolved</div></div>
+    </div>
+    <div class="card" style="padding:14px 20px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">📋</span>
+      <div><div style="font-family:var(--font-disp);font-size:24px;font-weight:800;color:var(--g900)">{{alerts|length}}</div>
+        <div class="text-xs text-muted">Total</div></div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div style="display:flex;gap:7px;margin-bottom:18px;flex-wrap:wrap;align-items:center">
+    <span class="text-xs text-muted font-600">Filter:</span>
+    <button class="btn btn-sm btn-outline" onclick="filter('all')">All</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Active')">🔴 Active</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Resolved')">✅ Resolved</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Critical')">⚡ Critical</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Air')">💨 Air</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Water')">💧 Water</button>
+    <button class="btn btn-sm btn-outline" onclick="filter('Noise')">🔊 Noise</button>
+  </div>
+
+  <!-- Alerts table -->
+  <div class="card">
+    <div class="card-body-0"><div class="tbl-wrap">
+      <table id="alert-table">
+        <thead><tr>
+          <th>#</th><th>Industry</th><th>Region</th><th>Sector</th>
+          <th>Type</th><th>Parameter</th><th>Value</th><th>Limit</th><th>Excess</th>
+          <th>Severity</th><th>Status</th><th>Timestamp</th>
+          {% if session.role in ('superadmin','regional','monitoring') %}<th>Action</th>{% endif %}
+        </tr></thead>
+        <tbody>
+        {% for a in alerts %}
+        <tr data-status="{{a.status}}" data-type="{{a.pollution_type}}" data-sev="{{a.severity}}">
+          <td><span class="badge {{'badge-red' if a.status=='Active' else 'badge-gray'}}">#{{a.id}}</span></td>
+          <td><strong>{{a.industry_name or '–'}}</strong></td>
+          <td class="text-sm text-muted">{{a.region or '–'}}</td>
+          <td>{% if a.sector %}<span class="badge badge-teal">{{a.sector}}</span>{% else %}–{% endif %}</td>
+          <td>{% if a.pollution_type=='Air'%}<span class="badge badge-green">💨 Air</span>
+              {% elif a.pollution_type=='Water'%}<span class="badge badge-blue">💧 Water</span>
+              {% else%}<span class="badge badge-amber">🔊 Noise</span>{% endif %}</td>
+          <td><code style="font-size:12px;background:var(--g50);padding:2px 6px;border-radius:4px">{{a.parameter}}</code></td>
+          <td class="val-bad font-bold">{{a.value}}</td>
+          <td class="text-muted">{{a.limit_value}}</td>
+          <td><span class="badge badge-red">+{{"%.2f"|format(a.value-a.limit_value)}}</span></td>
+          <td>{% if a.severity=='Critical'%}<span class="badge badge-critical">⚡ Critical</span>
+              {% else%}<span class="badge badge-amber">⚠ Warning</span>{% endif %}</td>
+          <td>{% if a.status=='Active'%}<span class="badge badge-red">● Active</span>
+              {% else%}<span class="badge badge-green">✓ Resolved</span>{% endif %}</td>
+          <td class="text-sm text-muted">{{a.timestamp[:16]}}</td>
+          {% if session.role in ('superadmin','regional','monitoring') %}
+          <td>{% if a.status=='Active' %}
+            <button class="btn btn-sm btn-success" onclick="resolveAlert({{a.id}})">Resolve</button>
+            {% else %}<span class="text-muted text-xs">Done</span>{% endif %}</td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="13" class="text-center text-muted" style="padding:40px">✅ No alerts recorded.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+
+  <!-- Limits reference -->
+  <div class="card" style="margin-top:20px;background:var(--g50);border-color:var(--border)">
+    <div class="card-body">
+      <h3 style="font-family:var(--font-disp);font-size:14px;font-weight:700;color:var(--g800);margin-bottom:12px">
+        📏 Regulatory Pollution Limits</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:16px">
+        {% for badge,label,val in [
+          ("badge-green","💨 AQI","≤ 150"),
+          ("badge-green","NO₂","≤ 0.10 ppm"),
+          ("badge-green","SO₂","≤ 0.075 ppm"),
+          ("badge-green","CO","≤ 9.0 ppm"),
+          ("badge-green","O₃","≤ 0.070 ppm"),
+          ("badge-blue","💧 BOD","≤ 30 mg/L"),
+          ("badge-blue","Water NO₂","≤ 10 mg/L"),
+          ("badge-blue","pH","6.5–8.5"),
+          ("badge-amber","🔊 Day Noise","≤ 75 dB"),
+          ("badge-amber","Night Noise","≤ 65 dB"),
+        ] %}
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="badge {{badge}}">{{label}}</span>
+          <span class="text-sm text-muted">{{val}}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div></div>
+
+<script src="{{ url_for('static',filename='js/dashboard.js') }}"></script>
+<script>
+function filter(v){
+  document.querySelectorAll("#alert-table tbody tr[data-status]").forEach(row=>{
+    const show = v==="all" || row.dataset.status===v || row.dataset.type===v || row.dataset.sev===v;
+    row.style.display = show?"":"none";
+  });
+}
+async function resolveAlert(id){
+  const r=await fetch(`/alerts/resolve/${id}`,{method:"POST"});
+  if((await r.json()).success){showToast("Alert resolved","success");setTimeout(()=>location.reload(),900)}
+}
+</script>
+</body></html>

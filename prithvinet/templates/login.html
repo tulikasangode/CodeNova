@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign In – PrithviNet</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+
+  <!-- Left panel -->
+  <div class="login-left">
+    <div>
+      <a href="/" class="nav-brand" style="margin-bottom:40px;display:inline-flex">
+        <div class="nav-logo">🌿</div>
+        <div><div class="nav-brand-text" style="font-size:20px">PrithviNet</div>
+          <span class="nav-brand-sub">Environmental Monitor</span></div>
+      </a>
+      <h2>Protect the<br>Environment.<br><em style="color:var(--g300)">Together.</em></h2>
+      <p style="margin-top:16px">Role-based access for monitoring authorities, industries, and citizens.</p>
+      <ul class="login-feats" style="margin-top:24px">
+        <li>Real-time air, water &amp; noise monitoring</li>
+        <li>10-parameter environmental data submission</li>
+        <li>Automatic limit violation alerts</li>
+        <li>Trend forecasting &amp; analytics</li>
+        <li>Geo pollution heatmaps</li>
+        <li>CSV export for authorities</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="login-right">
+    <div class="login-box">
+      <h3>Welcome back</h3>
+      <p class="sub">Sign in to your PrithviNet portal</p>
+
+      <!-- Demo quick-fill -->
+      <div class="demo-box">
+        <h4>🔑 Demo Accounts – Quick Fill</h4>
+        <div class="demo-btns">
+          <button class="demo-btn" onclick="fill('superadmin','admin123')">⚡ Super Admin</button>
+          <button class="demo-btn" onclick="fill('regional_user','regional123')">🏛️ Regional</button>
+          <button class="demo-btn" onclick="fill('monitor_user','monitor123')">🔬 Monitoring</button>
+          <button class="demo-btn" onclick="fill('industry_user','industry123')">🏭 Industry</button>
+          <button class="demo-btn full-width" onclick="fill('citizen_user','citizen123')">👤 Citizen</button>
+        </div>
+      </div>
+
+      {% if error %}
+      <div class="alert-notice danger" style="margin-bottom:16px">❌ {{error}}</div>
+      {% endif %}
+
+      <form method="POST" action="/login">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" name="username" id="u" class="form-ctrl" placeholder="Enter username" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" name="password" id="p" class="form-ctrl" placeholder="Enter password" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-full" style="padding:12px;font-size:15px;margin-top:4px">
+          Sign In →
+        </button>
+      </form>
+      <p class="text-sm text-muted text-center mt-4"><a href="/">← Back to homepage</a></p>
+    </div>
+  </div>
+</div>
+<script>
+function fill(u,p){document.getElementById("u").value=u;document.getElementById("p").value=p}
+</script>
+</body></html>
